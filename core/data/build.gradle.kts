@@ -16,7 +16,17 @@ android {
     }
 
     compileOptions {
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+}
+
+dependencies {
+    api(project(":core:model"))
+    implementation(project(":core:network"))
+    api(project(":core:prayer"))
+    api(libs.datastore.preferences)
+    coreLibraryDesugaring(libs.desugar)
+    testImplementation(libs.junit)
 }

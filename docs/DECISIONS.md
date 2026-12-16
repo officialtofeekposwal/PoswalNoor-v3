@@ -29,3 +29,50 @@
 - Code licence for the public repo.
 - `FOREGROUND_SERVICE` and `WAKE_LOCK` added by WorkManager's manifest: review when WorkManager is added.
 - FTS5 availability on old Android versions: test before Phase 2.
+
+## 2026-12-15
+| Topic | Decision | Why |
+| --- | --- | --- |
+| CI Java | JDK 21 (bytecode stays 17) | adhan2 tests failed on 17 with UnsupportedClassVersionError |
+| No build machine | Only pure Kotlin that can be compiled and run locally is written | Untested Android code could break a project that builds |
+| Alarm identity | One ID per calculation date and prayer | Rescheduling never creates duplicates |
+| Settings | DataStore 1.2.0; not backed up, so location stays on the device | PLAN.md data table |
+| DI and navigation | Manual wiring and a screen enum for now; Hilt and Navigation come when screens need them | Fewer moving parts while there are four screens |
+| Alarm refresh | Refilled on app start, every alarm and system changes; no WorkManager yet | The 48 h window refills itself |
+| Quran cache | Source responses kept as files per translation version; Room comes with search | Text stays untouched and no code generator is needed yet |
+| HTTP and JSON | Platform HttpURLConnection and kotlinx.serialization JSON tree; Retrofit later if endpoints grow | Three simple GET requests |
+| Default translation | First one QuranEnc lists for the phone language (en, hi, ur) | No translation key is hardcoded or guessed |
+| City list | Small built-in list; the full list comes with the starter bundle | Works without permission or network |
+| Timetable test tolerance | 3 minutes against third-party tables (Delhi, London MWL; Riyadh Umm al-Qura) | Tables are rounded and unofficial; the 1 minute target stays open until an official table is found |
+| Onboarding | One welcome screen, then Home asks for a place; the alert question is a card on Home after a place is set | Plan has 3 screens; permissions still come only when needed |
+| App language | Follows the phone (English, Hindi); no in-app language switch yet. Later: per-app language | Needs an extra library below Android 13 |
+| Theme | Follows the phone until the user picks Light or Dark in More | Plan: device first, then user choice |
+| Screenshot tests | Compose assertions on the emulator (colour, clipping, RTL, touch size), not golden images; Paparazzi not added | Paparazzi with AGP 9.4 and compileSdk 37 is unverified |
+
+## 2026-12-16 (role split: Claude builds, Antigravity tests)
+| Topic | Decision | Why |
+| --- | --- | --- |
+| Roles | Claude builds and fixes; Antigravity writes and runs every test and gives `ANTIGRAVITY_REPORT.md`; the owner carries `brief.md` and the report between them | Owner's addendum |
+| "Done" | A feature is done only when Antigravity's report shows its release-gate rows as PASS. The roadmap's old "Done = CI passed" is replaced for new work | Addendum wins over the roadmap |
+| Old tests | Tests of roadmap items 1, 6 and 7 belong to Antigravity. Claude does not edit them. If a change could break one, `brief.md` section 7 says so | Owner decision |
+| CI | Claude reads only the Build step of GitHub Actions to fix compile errors. Test and lint results come from the Antigravity report | Owner decision |
+| ECC | Installed by the owner on his machine. Testing parts stay off: `tdd-workflow`, `tdd-guide`, `/kotlin-test`, `kotlin-testing`, `verification-loop`, `/security-scan` runs. `silent-failure-hunter` stays on | Owner decision |
+| Antigravity input | UNVERIFIED how it takes input. `brief.md` is plain markdown; the owner pastes or attaches it | Addendum rule: do not invent its features |
+| Juz data | 29 of 30 starts agree between Wikipedia and alquran.cloud. Juz 14 differs: alquran.cloud and myislam.org say 15:1, Wikipedia says 15:2. **15:1 kept, owner to decide.** Antigravity (2026-12-16) measured quran.com API and alquran.cloud API: both 15:1. Wikipedia alone says 15:2. The numbers are typed by hand; no data file was copied. Licence of the sources UNVERIFIED | Rule: do not guess |
+| Tafsir | Keys `hindi_mokhtasar` and `urdu_saadi` come from PLAN.md and are UNVERIFIED (the live list could not be read from the workspace). The menu item shows only when the language's source list contains the key. English has no tafsir key | Wrong key must hide the item, not show a wrong text |
+| Reader menu | Tap selects an ayah and shows ⋮. Long-press opens the same menu. Bookmark and Share come first. TalkBack gets the same actions as custom actions | PLAN.md: long-press shortcut, nothing depends on a gesture alone |
+| Text size | Arabic 20-44 sp (default 28), translation 14-24 sp (default 16); line height 1.8 and 1.5. Line spacing and theme in the sheet are not built (theme is in More) | PLAN.md reader settings |
+| Test tags | New tags follow `screen_element`. `surah-N` keeps its old name | An existing test uses it |
+| Clock | `PrayerAlarms.reschedule` and `test` take a `Clock` (default: system). The old `now: Instant` parameter is gone; no caller used it. `MainActivity` still uses `Instant.now()` for the UI clock | Testable alarms without waiting |
+
+## Later (scope freeze)
+- First 3 days hint for the long-press shortcut (needs a first-run date in the store).
+- Line spacing setting in the reader.
+- Show a tafsir for several ayahs at once, and a tafsir language chooser.
+
+## 2026-12-16 (after Antigravity report 2)
+| Topic | Decision | Why |
+| --- | --- | --- |
+| Receiver check | The action filter is `shouldReschedule(action)`, an internal function | The 5 system actions cannot be sent in a test; the function can be called directly |
+| Macrobenchmark | Not scaffolded yet. Needs a `:benchmark` module and `androidx.benchmark:benchmark-macro-junit4` + UiAutomator (dependencies outside the list in CLAUDE.md). Waiting for the owner's yes and a real phone | Rule: ask before adding a dependency; emulator numbers do not count |
+
