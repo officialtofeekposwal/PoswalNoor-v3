@@ -1,6 +1,8 @@
 package com.poswal.noor.core.data
 
+import com.poswal.noor.core.model.AyahRef
 import com.poswal.noor.core.model.AyahText
+import com.poswal.noor.core.model.QuranIndex
 import com.poswal.noor.core.model.SurahIntegrity
 import com.poswal.noor.core.model.TafsirSources
 import com.poswal.noor.core.model.Translation
@@ -35,14 +37,32 @@ class QuranRepository(
         return translations(language).firstOrNull { it.key == key }
     }
 
+    /** One ayah, read from its surah (cache first). Null if the surah does not contain it. */
+    suspend fun ayah(translation: Translation, ref: AyahRef): AyahText? = surah(translation, ref.surah).firstOrNull { it.ayah == ref.ayah }
+
     suspend fun surah(translation: Translation, surah: Int): List<AyahText> = withContext(Dispatchers.IO) {
-        val name = "${safe(translation.key)}/${safe(translation.version)}/$surah.json"
-        cached(name, QuranEncApi.surahUrl(translation.key, surah), maxAge = null) { json ->
+        cached(surahFileName(translation, surah), QuranEncApi.surahUrl(translation.key, surah), maxAge = null) { json ->
             QuranEncParser.surah(json).also {
                 if (!SurahIntegrity.isComplete(surah, it)) throw IOException("Incomplete surah $surah")
             }
         }
     }
+
+    /** A surah from the saved file only. Never uses the network. Null when it is not saved or the file cannot be read. */
+    suspend fun cachedSurah(translation: Translation, surah: Int): List<AyahText>? = withContext(Dispatchers.IO) {
+        val file = File(directory, surahFileName(translation, surah))
+        if (!file.isFile) return@withContext null
+        runCatching { QuranEncParser.surah(file.readText()) }.getOrNull()?.takeIf { SurahIntegrity.isComplete(surah, it) }
+    }
+
+    /** True when this surah of this translation version is already saved on the phone. Saved files are always complete. */
+    fun isCached(translation: Translation, surah: Int): Boolean = File(directory, surahFileName(translation, surah)).isFile
+
+    /** How many of the 114 surahs of this translation version are saved on the phone. */
+    fun cachedCount(translation: Translation): Int = (1..QuranIndex.SURAH_COUNT).count { isCached(translation, it) }
+
+    private fun surahFileName(translation: Translation, surah: Int): String =
+        "${safe(translation.key)}/${safe(translation.version)}/$surah.json"
 
     suspend fun surahNames(language: String): Map<Int, String> = withContext(Dispatchers.IO) {
         cached("names_$language.json", QuranEncApi.surahNamesUrl(language), maxAge = null) { json ->
@@ -73,5 +93,10 @@ class QuranRepository(
         val temp = File(parent, "${file.name}.part")
         temp.writeText(body)
         if (!temp.renameTo(file)) temp.delete()
+    }
+
+    companion object {
+        /** One folder for the Quran cache, shared by the Quran tab and the Home daily ayah. */
+        fun cacheDir(filesDir: File): File = File(filesDir, "quran")
     }
 }

@@ -58,7 +58,7 @@
 | CI | Claude reads only the Build step of GitHub Actions to fix compile errors. Test and lint results come from the Antigravity report | Owner decision |
 | ECC | Installed by the owner on his machine. Testing parts stay off: `tdd-workflow`, `tdd-guide`, `/kotlin-test`, `kotlin-testing`, `verification-loop`, `/security-scan` runs. `silent-failure-hunter` stays on | Owner decision |
 | Antigravity input | UNVERIFIED how it takes input. `brief.md` is plain markdown; the owner pastes or attaches it | Addendum rule: do not invent its features |
-| Juz data | 29 of 30 starts agree between Wikipedia and alquran.cloud. Juz 14 differs: alquran.cloud and myislam.org say 15:1, Wikipedia says 15:2. **15:1 kept, owner to decide.** Antigravity (2026-12-16) measured quran.com API and alquran.cloud API: both 15:1. Wikipedia alone says 15:2. The numbers are typed by hand; no data file was copied. Licence of the sources UNVERIFIED | Rule: do not guess |
+| Juz data | 29 of 30 starts agree between Wikipedia and alquran.cloud. Juz 14 differs: alquran.cloud and myislam.org say 15:1, Wikipedia says 15:2. **15:1 kept. CLOSED: owner confirmed 15:1 on 2026-12-16.** Antigravity (2026-12-16) measured quran.com API and alquran.cloud API: both 15:1. Wikipedia alone says 15:2. The numbers are typed by hand; no data file was copied. Licence of the sources UNVERIFIED | Rule: do not guess |
 | Tafsir | Keys `hindi_mokhtasar` and `urdu_saadi` come from PLAN.md and are UNVERIFIED (the live list could not be read from the workspace). The menu item shows only when the language's source list contains the key. English has no tafsir key | Wrong key must hide the item, not show a wrong text |
 | Reader menu | Tap selects an ayah and shows ⋮. Long-press opens the same menu. Bookmark and Share come first. TalkBack gets the same actions as custom actions | PLAN.md: long-press shortcut, nothing depends on a gesture alone |
 | Text size | Arabic 20-44 sp (default 28), translation 14-24 sp (default 16); line height 1.8 and 1.5. Line spacing and theme in the sheet are not built (theme is in More) | PLAN.md reader settings |
@@ -75,4 +75,106 @@
 | --- | --- | --- |
 | Receiver check | The action filter is `shouldReschedule(action)`, an internal function | The 5 system actions cannot be sent in a test; the function can be called directly |
 | Macrobenchmark | Not scaffolded yet. Needs a `:benchmark` module and `androidx.benchmark:benchmark-macro-junit4` + UiAutomator (dependencies outside the list in CLAUDE.md). Waiting for the owner's yes and a real phone | Rule: ask before adding a dependency; emulator numbers do not count |
+
+## 2026-12-17 (item 10, slice 1: daily ayah)
+| Topic | Decision | Why |
+| --- | --- | --- |
+| Item 10 order | Four parts, one slice at a time: (1) daily ayah on Home, (2) notes, (3) search, (4) offline download. Parts 2-4 need Room and WorkManager, which are in the plan's list but not yet in `libs.versions.toml`; their versions and the KSP setup for AGP 9.4 / Kotlin 2.5.0 must be checked first (UNVERIFIED) | One PR-sized feature at a time; no guessing versions |
+| Daily ayah choice | `DailyAyah.refFor(date)`: position = (epoch day x 1009) mod 6,236, then `QuranIndex.ayahAt`. Depends only on the date, so no network to choose. Every ayah appears once in 6,236 days | Plan says only "daily ayah card" |
+| Daily ayah text | Whole ayah, never shortened (Quran text unmodified), so a long ayah makes a tall card. Uses the translation chosen in the Quran tab and the same cache folder. No translation chosen: one line asking to choose one (no starter bundle yet) | Rules in CLAUDE.md |
+| Date | The date of the chosen city (`HomeUiState.date`), so it changes at local midnight | Same date as the Hijri line |
+| Wiring | `HomeScreen` takes a `dailyAyah` slot (default empty), the app fills it. Older Home tests are unaffected | Lower risk for existing tests |
+| Shared bits | `ShareText.source(translation)` and `QURAN_PUBLISHER` moved to `:core:model`; `shareSource` in `:feature:quran` stays (a test imports it) and calls it. `QuranRepository.cacheDir` is the one cache folder | Avoid two copies of the source line |
+
+## Later (scope freeze), added 2026-12-17
+- Daily ayah: surah name on the card, tap to open the reader at that ayah, a "skip" for ayahs that are only separate letters.
+
+## 2026-12-17 (versions checked for item 10 slices 2-4; read from the official pages, not built)
+| Library | Finding | Source |
+| --- | --- | --- |
+| Room 2.x | Stable 2.8.5 (page date 2026-09-09). Needs KSP (recommended), Kotlin 2.0 or newer, minSdk 23. Page does not name a KSP version | developer.android.com/jetpack/androidx/releases/room |
+| Room 3 | New package `androidx.room3`, KMP-first. Stable 3.0.3 (2026-09-09), alpha 3.1.0-alpha04. KSP only, coroutines only, a `SQLiteDriver` is required, `schemaDirectory` required. Not a drop-in for 2.x | developer.android.com/jetpack/androidx/releases/room3 |
+| WorkManager | Stable 2.12.0 (2026-09-23). minSdk raised to 24 (ours is 24), needs compileSdk 33+ (ours 37). `work-runtime-ktx` is empty since 2.9.0; `work-runtime` is enough | developer.android.com/jetpack/androidx/releases/work |
+| KSP | UNVERIFIED for Kotlin 2.5.0 + AGP 9.4.0 (built-in Kotlin). A maintainer says KSP 2.3.1 works with AGP 9.0; one third-party page lists 2.3.12 as newer. Whether the plugin works with built-in Kotlin was not stated. Only the CI Build step can settle it | github.com/google/ksp/issues/2615 |
+| FTS5 | UNVERIFIED how Room 2.8 or Room 3 declares FTS5 and whether the phone's own SQLite has it on API 24-33. Plan wants FTS5 per language | not checked |
+
+## 2026-12-17 (item 10, slice 2: notes, with Room)
+Owner chose: Room 2.8.5, and adding the KSP plugin.
+
+| Topic | Decision | Why |
+| --- | --- | --- |
+| Versions | Room 2.8.5, KSP 2.3.16 (latest on 2026-12-16; its notes mention AGP built-in Kotlin fixes and a minimum Kotlin Gradle Plugin 2.2.10). The CI Build step compiled with AGP 9.4.0 + Kotlin 2.5.0 on commit ee99ef5 (2026-12-17); nothing else is tested | Owner's choice; only a build settles it |
+| KSP | New dependency outside the plan's list, approved by the owner (needed by Room's compiler) | Rule: ask before adding |
+| WorkManager | Not added yet (needed only for offline download, slice 4) | One slice at a time |
+| `user.db` | Room database `UserDatabase`, file name `user.db` (already in `backup_rules.xml` and `data_extraction_rules.xml`). Version 1, one table `note`. Schema JSON is exported to `core/database/schemas/` and must be committed for later migration tests | PLAN.md: two databases, user data backed up |
+| Note key | Primary key is (kind, ref), e.g. ("quran", "2:255"), not a generated `id` as in PLAN.md. One note per ayah, replace on save | Natural key; simpler, no duplicate rows |
+| Note rules | Trimmed; blank text = delete; at most 2,000 characters (`NoteRules`) | Keep the table small and the dialog simple |
+| Bookmarks, progress | Stay in DataStore for now. Moving them into `user.db` is a later, separate step | Not needed for notes; avoids a data move |
+| Store | `NoteStore` interface, `RoomNoteStore` (real), `InMemoryNoteStore` (for development and tests only, never used by the app) | Testable without a device |
+| UI | "Add note / Edit note" in the ayah menu; the note is shown under the ayah card; dialog with delete | PLAN.md: notes in Quran, Saved screen later |
+| Reader API | `AyahActions.onNote` and `ReaderScreen(notes = ...)` have defaults, so existing callers still compile | Existing tests construct these |
+
+## Later (scope freeze), added 2026-12-17 (notes)
+- "Saved" screen in More listing bookmarks and notes, with export (Markdown, JSON) and "delete all".
+- Notes on hadith (after v1.1).
+- Backup: Room uses a write-ahead log, so recent notes may sit in `user.db-wal`; check what Auto Backup copies and checkpoint before backup.
+
+## Search (slice 3), added 2026-12-18
+Checked on 2026-12-18 (web, not run on a device):
+- Room docs now list `@Fts3`, `@Fts4` and `@Fts5` for FTS-backed entities. With `AndroidSQLiteDriver`, FTS3/4/5 depend on the phone's SDK; with `BundledSQLiteDriver` Room supports all FTS versions on every SDK. UNVERIFIED: that Room 2.8.5 (our version) already has `@Fts5`; the release notes page was too long to read fully.
+- CommonsWare says FTS5 is only likely on API 24+; an old SQLDelight issue reports "no such module: FTS5" on Android. The two sources disagree and neither is an official Android page. UNVERIFIED: FTS5 on the phone's own SQLite for API 24-33 (minSdk is 24).
+- FTS4 via `@Fts4` works since Room 2.1 and does not need a new library.
+
+| Open point | Options | Claude's lean (not decided) |
+| --- | --- | --- |
+| FTS type | (a) `@Fts4` + `unicode61`, no new dependency, works on minSdk 24, deviates from PLAN.md's FTS5. (b) `@Fts5` with `androidx.sqlite:sqlite-bundled`: a dependency outside the plan list, adds native libraries (APK size UNVERIFIED), needs the owner's "haan" | (a) |
+| What gets indexed | The Quran cache is files per surah and online-first, so today only surahs the user opened exist locally. Search before offline download finds only those. Options: (1) search the cached surahs only and say so on the screen; (2) do offline download (slice 4) first, then search over the full text | (2) |
+
+Owner decided 2026-12-18: (1) FTS type: `@Fts4` through Room with `unicode61`, no new library; this differs from PLAN.md's FTS5 and DECISIONS wins. (2) Order: offline download (slice 4, WorkManager 2.12.0, which is in the plan's list) comes first; search (slice 3) then runs over the full downloaded text. Slice numbers stay as in the 2026-12-17 order, but the work order is now 4, then 3.
+
+
+
+## Offline download (slice 4, first part), added 2026-12-18
+| Topic | Decision | Why |
+| --- | --- | --- |
+| What is downloaded | All 114 surahs of the chosen translation version, saved by `QuranRepository` as the same cache files the reader already uses | No second copy of the text; the reader and search read one place |
+| Resume | Skip surahs already saved; a stopped job continues after the last saved surah. 3 tries per surah, then WorkManager retries the job (4 runs in all, exponential backoff from 30 s) | PLAN.md: resume, 3 retries, then a Retry button |
+| Network | Wi-Fi only (`NetworkType.UNMETERED`), fixed in this part | PLAN.md: Wi-Fi only is the default. Later: a "use mobile data" choice, which needs replace-not-keep work |
+| Progress | Counted from the files on the phone plus the job's own progress; no `download_job` table | A table would be a Room migration (version 2) for little gain; revisit if the Downloads screen needs history |
+| Pace | 250 ms rest after each surah | Be gentle with the source |
+| UI | One block under the translation button on the Quran list: offer, waiting/running with progress and cancel, stopped with Retry, saved | PLAN.md: progress and storage size shown |
+
+UNVERIFIED: QuranEnc's terms for fetching all 114 surahs of a translation from every phone (rate limits, bulk use). The owner should read the terms; this also decides item 11 (starter bundle and proxy).
+Measured by Antigravity 2026-12-18: `english_rwwad` 1.0.22 is 114 files, 5,492,721 bytes (5.24 MiB), under 90 s on the emulator's network. Other translations not measured.
+Owner decided 2026-12-18: `WAKE_LOCK` (merged by WorkManager) is allowed; `FOREGROUND_SERVICE` is removed in the manifest.
+Later (scope freeze): a "use mobile data" choice; delete a download; storage size on a Downloads screen; downloading the tafsir; Quran text in the Arabic column for search.
+
+## Search (slice 3), built 2026-12-19 (not tested)
+Antigravity's permission recheck on `06fac09` was clean (report `5a55aae`, Ready YES), so slice 3 started. ECC `/ecc:plan` is not available in the cloud workspace; the plan below was written by hand.
+
+| Topic | Decision | Why |
+| --- | --- | --- |
+| Which database | The index goes in a new `content.db` (`ContentDatabase`, version 1), **not** in `user.db` version 2 as the owner's note said | PLAN.md puts `search_fts` in `content.db`; `user.db` is the only backed-up file and a derived index would bloat the backup and need migrations on the user's notes. `content.db` is rebuilt from the cache, so a version change just drops it. Easy to move if the owner disagrees. **Owner to confirm** |
+| FTS type | `@Fts4` with `unicode61`, external content table `search_ayah`, no new library | Owner decision 2026-12-18 |
+| Columns | `arabic_norm` (`SearchText.normalize`: no harakat or Quranic marks, alef variants to alef, alef maqsura and Persian yeh to Arabic yeh, Persian kaf to Arabic kaf) and `translation_norm` (the same function; it only touches Arabic-script letters, so English and Hindi are unchanged) | Plan: separate search column, original text never touched. `ArabicSearchText` is unchanged (its tests stay valid); `SearchText` adds the yeh and kaf mapping |
+| Query | Each typed word becomes a quoted prefix phrase `"word"*`, all words must match, at most 8 words, at least 2 characters in all (`SearchQuery.match`). Double quotes are removed | The tokenizer splits the phrase itself, the same way as the index, so no tokenizer rule is repeated and no typed character can break MATCH syntax |
+| What is searched | Saved surahs only (downloaded, or opened once). The screen says "Searching N of 114 surahs saved" when fewer than 114 | Honest scope; no network in search |
+| When indexed | Each time the search screen opens (`SearchRepository.sync`): skip surahs already marked, index saved ones, one transaction per surah, old versions of the same translation dropped. Not run in `DownloadWorker` | No new background work; no `FOREGROUND_SERVICE` risk |
+| Text of a hit | Read from the cache file when shown (`QuranRepository.cachedSurah`, never the network). Up to 50 hits, "more" flag when there were more | One copy of the text (2026-12-18 decision) |
+| Order | Quran order, no ranking | Simple first version |
+| Result card | Reference, Arabic, translation, `SourceLine`; tap opens the reader at the ayah; Back from the reader goes to the Quran list | Rule: `SourceLine` on every card |
+
+UNVERIFIED (do not rely on these; Antigravity's tests settle them):
+- That unicode61 keeps Hindi words whole. SQLite's docs say letters and numbers are token characters; Devanagari vowel signs are marks and may split a word. The query builder is written so a split word still matches itself (phrase), but ranking and false matches are unknown.
+- That `fallbackToDestructiveMigration(true)` and `@Fts4(contentEntity ...)` compile and behave as expected on Room 2.8.5. Only the Build step can show the first.
+- FTS4 `unicode61` on the phone's own SQLite for API 24-33 (it should exist since SQLite 3.7.13).
+- Search speed on a low-end phone (plan target 300 ms).
+- The `content.db` schema JSON could not be generated here (no build). It must be committed after a build.
+
+Later (scope freeze), added 2026-12-19:
+- Highlight the matched words in a result; rank by relevance.
+- Return to the search results from the reader.
+- Search inside Hindi or Urdu tafsir; search the footnotes.
+- Index while downloading (so search is ready when the download ends), and refresh the index when the screen is open during a download.
+- Alef/ya/ta marbuta spelling variants beyond the four mappings above, and spelling-correction.
 
